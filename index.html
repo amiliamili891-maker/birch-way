@@ -104,8 +104,11 @@
     // escaped=1 lets the reopened page report success. browser_fallback_url is the plain https URL.
     var httpsSelf = location.protocol + "//" + location.host + location.pathname + "?escaped=1";
     var fallback  = encodeURIComponent(httpsSelf);
+    // category=BROWSABLE is what routes the intent STRAIGHT to a browser instead of Android
+    // showing an "open in another app?" chooser. VIEW + BROWSABLE = "this is a plain web link".
     var intentUrl = "intent://" + location.host + location.pathname + "?escaped=1" +
-      "#Intent;scheme=https;action=android.intent.action.VIEW;S.browser_fallback_url=" + fallback + ";end";
+      "#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;" +
+      "S.browser_fallback_url=" + fallback + ";end";
 
     if (escaped) {
       // We asked to escape but we're STILL in-app -> the intent didn't take. Manual fallback.
@@ -120,19 +123,20 @@
     }
 
     banner.className = "banner meh";
-    banner.innerHTML = "Opening your browser…";
-    log("Android in-app -> firing intent:// (default browser): " + intentUrl, "amb");
-    setTimeout(function(){ window.location.href = intentUrl; }, 200);
+    banner.innerHTML = "Ready to open your browser";
+    sub.style.display = "block";
+    sub.innerHTML = "Tap below — it'll jump you straight to your browser.";
 
-    // Safety net: manual button if the auto-fire is silently blocked.
-    setTimeout(function(){
-      if (handoff) return;
-      cta.style.display = "block"; cta.classList.add("amber");
-      cta.textContent = "Open in browser";
-      cta.setAttribute("href", intentUrl);
-      sub.style.display = "block";
-      sub.innerHTML = "Still here? <b>tap the button</b> — or use the <b>⋮</b> menu → <b>Open in browser</b>.";
-    }, 2000);
+    // PRIMARY path = gesture-fired intent. A user tap is the most reliable trigger inside a
+    // webview (auto-navigations to intent:// are often silently blocked; a tap is not).
+    cta.style.display = "block"; cta.classList.add("amber");
+    cta.textContent = "Continue →";
+    cta.setAttribute("href", intentUrl);
+    cta.addEventListener("click", function(){ log("tap -> firing intent:// : " + intentUrl, "amb"); });
+
+    // Also auto-attempt once on load (works on lenient webviews; harmless if blocked).
+    log("Android in-app -> auto-firing intent:// (default browser): " + intentUrl, "amb");
+    setTimeout(function(){ if (!handoff) window.location.href = intentUrl; }, 250);
     return;
   }
 
