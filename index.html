@@ -100,43 +100,47 @@
   window.addEventListener("pagehide", function(){ markHandoff("pagehide"); });
 
   if (isAndroid) {
-    // Reopen THIS page in the DEFAULT browser via a no-package VIEW intent (does NOT force Chrome).
-    // escaped=1 lets the reopened page report success. browser_fallback_url is the plain https URL.
-    var httpsSelf = location.protocol + "//" + location.host + location.pathname + "?escaped=1";
+    var host = location.host, path = location.pathname;
+    var httpsSelf = location.protocol + "//" + host + path + "?escaped=1";
     var fallback  = encodeURIComponent(httpsSelf);
-    // category=BROWSABLE is what routes the intent STRAIGHT to a browser instead of Android
-    // showing an "open in another app?" chooser. VIEW + BROWSABLE = "this is a plain web link".
-    var intentUrl = "intent://" + location.host + location.pathname + "?escaped=1" +
-      "#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;" +
-      "S.browser_fallback_url=" + fallback + ";end";
+
+    // Four intent variants to test which (if any) skips the "leaving the app" dialog on THIS device.
+    var VARIANTS = [
+      { key:"A", label:"A · minimal  (reference / inapp-debugger)",
+        url:"intent://" + host + path + "?escaped=1#Intent;scheme=https;end" },
+      { key:"B", label:"B · VIEW + BROWSABLE + fallback",
+        url:"intent://" + host + path + "?escaped=1#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;S.browser_fallback_url=" + fallback + ";end" },
+      { key:"C", label:"C · force Chrome (package)",
+        url:"intent://" + host + path + "?escaped=1#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + fallback + ";end" },
+      { key:"D", label:"D · googlechrome:// scheme",
+        url:"googlechrome://navigate?url=" + fallback }
+    ];
 
     if (escaped) {
-      // We asked to escape but we're STILL in-app -> the intent didn't take. Manual fallback.
+      // We asked to escape but we're STILL in-app -> whatever fired didn't hand off. Manual fallback.
       banner.className = "banner bad";
-      banner.innerHTML = "❌ still inside the in-app browser<br><span style='font-size:15px;font-weight:600'>the intent didn't open your browser</span>";
+      banner.innerHTML = "❌ still inside the in-app browser<br><span style='font-size:15px;font-weight:600'>that variant didn't hand off to a browser</span>";
       sub.style.display = "block";
-      sub.innerHTML = "Tap the <b>⋮</b> menu (top-right), then choose <b>Open in browser</b> / <b>Open in Chrome</b>.";
-      cta.style.display = "block"; cta.classList.add("amber"); cta.textContent = "Try again";
-      cta.setAttribute("href", intentUrl);
-      log("Android in-app + escaped=1 -> intent did NOT take over; manual fallback shown", "bad");
+      sub.innerHTML = "Go back and try another button — or use the <b>⋮</b> menu → <b>Open in browser</b>.";
+      log("Android in-app + escaped=1 -> did NOT hand off; user should try another variant", "bad");
       return;
     }
 
     banner.className = "banner meh";
-    banner.innerHTML = "Ready to open your browser";
+    banner.innerHTML = "Tap each button — note which one<br><span style='font-size:15px;font-weight:600'>opens your browser with NO \"leaving the app\" prompt</span>";
     sub.style.display = "block";
-    sub.innerHTML = "Tap below — it'll jump you straight to your browser.";
+    sub.innerHTML = "Green banner on the next screen = that variant escaped cleanly.";
 
-    // PRIMARY path = gesture-fired intent. A user tap is the most reliable trigger inside a
-    // webview (auto-navigations to intent:// are often silently blocked; a tap is not).
-    cta.style.display = "block"; cta.classList.add("amber");
-    cta.textContent = "Continue →";
-    cta.setAttribute("href", intentUrl);
-    cta.addEventListener("click", function(){ log("tap -> firing intent:// : " + intentUrl, "amb"); });
-
-    // Also auto-attempt once on load (works on lenient webviews; harmless if blocked).
-    log("Android in-app -> auto-firing intent:// (default browser): " + intentUrl, "amb");
-    setTimeout(function(){ if (!handoff) window.location.href = intentUrl; }, 250);
+    // Render one tap button per variant. A user gesture is the most reliable in-webview trigger.
+    VARIANTS.forEach(function(v){
+      var b = document.createElement("a");
+      b.className = "cta"; b.style.marginTop = "6px";
+      b.textContent = v.label;
+      b.setAttribute("href", v.url);
+      b.addEventListener("click", function(){ log("tap " + v.key + " -> " + v.url, "amb"); });
+      cta.parentNode.insertBefore(b, cta);
+    });
+    log("Android in-app -> 4 escape variants ready to test (no auto-fire; tap to trigger)", "amb");
     return;
   }
 
